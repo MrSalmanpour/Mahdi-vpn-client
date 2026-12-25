@@ -26,7 +26,7 @@ import 'widgets.dart';
 
 ThemeData _theme(Brightness brightness, Locale locale) {
   final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF5B5BD6),
+    seedColor: const Color(0xFF00B4D8), // تم آبی/فیروزه‌ای مدرن برای Mahdi VPN
     brightness: brightness,
   );
   final dark = brightness == Brightness.dark;
@@ -37,22 +37,24 @@ ThemeData _theme(Brightness brightness, Locale locale) {
     colorScheme: scheme,
     fontFamily: font,
     scaffoldBackgroundColor: dark
-        ? const Color(0xFF111218)
-        : const Color(0xFFF5F5FA),
+        ? const Color(0xFF0B0E14) // پس‌زمینه تاریک مدرن و عمیق
+        : const Color(0xFFF2F6FA), // پس‌زمینه روشن با ته‌رنگ آبی ملایم
     cardTheme: CardThemeData(
       elevation: 0,
-      color: dark ? const Color(0xFF1A1B23) : Colors.white,
+      color: dark ? const Color(0xFF141923) : Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: dark
+              ? const Color(0xFF232C3D).withValues(alpha: 0.7)
+              : scheme.outlineVariant.withValues(alpha: 0.35),
+        ),
       ),
     ),
   );
   return theme.copyWith(
     navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: dark ? const Color(0xFF15161D) : const Color(0xFFECECF4),
-      // NavigationRail replaces DefaultTextStyle, so retain the resolved
-      // platform font instead of letting a null family choose a fallback.
+      backgroundColor: dark ? const Color(0xFF0F131C) : const Color(0xFFE8EEF5),
       selectedLabelTextStyle: theme.textTheme.labelLarge!.copyWith(
         fontSize: 15.5,
         fontWeight: FontWeight.w700,
@@ -104,7 +106,6 @@ class VpnApp extends StatelessWidget {
       localeListResolutionCallback: (locales, _) =>
           AppSettings.localeOf(AppSettings.languageForList(locales)),
       localizationsDelegates: localizationsDelegates,
-      // The theme depends on the resolved language for its font.
       builder: (context, child) {
         final locale = Localizations.localeOf(context);
         final dark = switch (settings.themeMode) {
@@ -115,7 +116,6 @@ class VpnApp extends StatelessWidget {
         };
         return Theme(
           data: _theme(dark ? Brightness.dark : Brightness.light, locale),
-          // A clear ring around what a remote or the keyboard chose.
           child: FocusRing(
             atStart: Platform.isAndroid && AndroidCore.isTv,
             child: StillWhenHidden(
@@ -131,10 +131,6 @@ class VpnApp extends StatelessWidget {
   );
 }
 
-/// On a TV the remote's up and down leave a text field too. Flutter keeps
-/// them inside a field for its cursor, and a remote has no other way out:
-/// the settings' search and the sign-in's email field held it. Left and
-/// right still move the cursor.
 const _tvArrows = <ShortcutActivator, Intent>{
   SingleActivator(LogicalKeyboardKey.arrowUp): DirectionalFocusIntent(
     TraversalDirection.up,
@@ -160,9 +156,6 @@ enum _Page { overview, servers, accounts, settings, logs, about }
 
 class _ShellState extends State<Shell> {
   _Page _page = _Page.overview;
-
-  /// The settings section the home page opened (Connection), until another
-  /// page is chosen.
   SettingsSection? _settingsOpening;
 
   @override
@@ -212,7 +205,6 @@ class _ShellState extends State<Shell> {
         label: Text('$needsAttention'),
         child: Icon(icon),
       );
-      // Each page's icons and name, for the side menu and the bottom bar.
       final items = [
         for (final page in pages)
           switch (page) {
@@ -255,7 +247,6 @@ class _ShellState extends State<Shell> {
             child: status == null
                 ? _NoCore(core: core)
                 : switch (page) {
-                    // Its cards open the pages beside it.
                     _Page.overview => OverviewPage(
                       core: core,
                       settings: widget.settings,
@@ -304,9 +295,6 @@ class _ShellState extends State<Shell> {
         _page = pages[i];
         _settingsOpening = null;
       });
-      // Android (a phone, or a tablet in either orientation) and a narrow
-      // window: the phone layout, Home and Settings. The computer layout
-      // offers computer-only choices, such as Windows' system proxy.
       if (Platform.isAndroid || MediaQuery.sizeOf(context).width < 640) {
         return MobileShell(
           core: core,
@@ -326,7 +314,6 @@ class _ShellState extends State<Shell> {
               NavigationRail(
                 selectedIndex: pages.indexOf(page),
                 onDestinationSelected: select,
-                // Icons with their names beside them.
                 extended: true,
                 minExtendedWidth: 190,
                 leading: Padding(
@@ -338,7 +325,7 @@ class _ShellState extends State<Shell> {
                       Text(
                         l.appTitle,
                         style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ],
                   ),
@@ -351,14 +338,10 @@ class _ShellState extends State<Shell> {
                       label: Text(label),
                     ),
                 ],
-                // The traffic at the bottom of the menu; in a short window the
-                // pages above it scroll rather than run under it.
                 trailing: _TrafficPanel(traffic: status?.traffic),
                 trailingAtBottom: true,
                 scrollable: true,
               ),
-              // A maximized window: the pages stay as wide as reads well; the
-              // home page, centered by itself, keeps its colors to the edges.
               Expanded(
                 child: page == _Page.overview || status == null
                     ? content
@@ -378,9 +361,6 @@ class _ShellState extends State<Shell> {
   );
 }
 
-/// The side menu's traffic, in one card: the speed now, over a line of
-/// the last minute's, then the total since the core started; down in
-/// [downloadColor], up in [uploadColor], each named, with a dot of its color.
 class _TrafficPanel extends StatefulWidget {
   const _TrafficPanel({required this.traffic});
 
@@ -391,10 +371,7 @@ class _TrafficPanel extends StatefulWidget {
 }
 
 class _TrafficPanelState extends State<_TrafficPanel> {
-  /// The speeds kept for the line, oldest first: about a minute at the
-  /// status's pace.
   static const samples = 30;
-
   final _down = <int>[];
   final _up = <int>[];
 
@@ -407,7 +384,6 @@ class _TrafficPanelState extends State<_TrafficPanel> {
   @override
   void didUpdateWidget(_TrafficPanel old) {
     super.didUpdateWidget(old);
-    // A new status brings new figures; a rebuild for anything else does not.
     if (!identical(old.traffic, widget.traffic)) _note(widget.traffic);
   }
 
@@ -438,9 +414,9 @@ class _TrafficPanelState extends State<_TrafficPanel> {
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerHighest.withValues(
-            alpha: 0.5,
+            alpha: 0.45,
           ),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -500,8 +476,6 @@ class _TrafficPanelState extends State<_TrafficPanel> {
   }
 }
 
-/// A figure under its name, download or upload, with a small dot of the
-/// color of its line in the chart.
 class _TrafficFigure extends StatelessWidget {
   const _TrafficFigure({
     required this.label,
@@ -524,7 +498,6 @@ class _TrafficFigure extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
-        // The figure always shows whole; a long name gives way.
         Expanded(
           child: Text(
             label,
@@ -548,8 +521,6 @@ class _TrafficFigure extends StatelessWidget {
   }
 }
 
-/// The last minute's speeds: download as a soft filled curve, upload as a
-/// thin line over it, newest on the right, both on one scale.
 class _SpeedLine extends CustomPainter {
   _SpeedLine({
     required this.down,
@@ -590,7 +561,6 @@ class _SpeedLine extends CustomPainter {
           floor - (size.height - 3) * values[i] / top,
         ),
     ];
-    // Through the midpoints, so the line bends rather than breaks.
     Path curve(List<Offset> pts) {
       final path = Path()..moveTo(pts.first.dx, pts.first.dy);
       for (var i = 1; i < pts.length; i++) {
