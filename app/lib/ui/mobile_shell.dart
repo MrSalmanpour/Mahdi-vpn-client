@@ -91,6 +91,7 @@ class _MobileShellState extends State<MobileShell> {
     final l = AppLocalizations.of(context);
     final core = widget.core;
     final settings = widget.settings;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     void openServers() =>
         _push(l.navServers, () => ServersPage(core: core, settings: settings));
     void openAccounts() => _push(
@@ -166,23 +167,28 @@ class _MobileShellState extends State<MobileShell> {
         ),
         bottomNavigationBar: _themed(
           context,
-          // The dark home page has its own night colors.
           home:
               _tab == 0 &&
               widget.noCore == null &&
-              Theme.of(context).brightness == Brightness.dark,
+              dark,
           child: NavigationBar(
+            height: 68,
+            elevation: 0,
+            backgroundColor: dark
+                ? const Color(0xFF0F131C)
+                : Colors.white,
+            indicatorColor: const Color(0xFF00B4D8).withValues(alpha: dark ? 0.22 : 0.14),
             selectedIndex: _tab,
             onDestinationSelected: (i) => setState(() => _tab = i),
             destinations: [
               NavigationDestination(
                 icon: const Icon(Icons.home_outlined),
-                selectedIcon: const Icon(Icons.home_rounded),
+                selectedIcon: const Icon(Icons.home_rounded, color: Color(0xFF00B4D8)),
                 label: l.navHome,
               ),
               NavigationDestination(
                 icon: const Icon(Icons.settings_outlined),
-                selectedIcon: const Icon(Icons.settings_rounded),
+                selectedIcon: const Icon(Icons.settings_rounded, color: Color(0xFF00B4D8)),
                 label: l.navSettings,
               ),
             ],
@@ -224,13 +230,8 @@ class _SettingsList extends StatefulWidget {
 }
 
 class _SettingsListState extends State<_SettingsList> {
-  /// What was typed, folded for matching; empty shows the whole list.
   String _query = '';
   final _search = TextEditingController();
-
-  /// On a TV the remote passes the search by: the field opens the keyboard
-  /// as soon as it has the focus, and the keyboard then holds the remote.
-  /// Its search icon, a button there, opens it.
   final _searchFocus = FocusNode(
     skipTraversal: Platform.isAndroid && AndroidCore.isTv,
   );
@@ -250,10 +251,9 @@ class _SettingsListState extends State<_SettingsList> {
     final push = widget.push;
     final onOpenServers = widget.onOpenServers;
     final onOpenAccounts = widget.onOpenAccounts;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     bool matches(String name) =>
         _query.isEmpty || foldForSearch(name).contains(_query);
-    // A group keeps only the rows whose name matches, and goes away itself
-    // when none of them does.
     Widget? group(String title, List<(String, Widget)> tiles) {
       final kept = [
         for (final (name, tile) in tiles)
@@ -265,7 +265,6 @@ class _SettingsListState extends State<_SettingsList> {
     Widget tile(IconData icon, String title, VoidCallback onTap) => ListTile(
       leading: Icon(icon),
       title: Text(title),
-      // Mirrors itself in right-to-left languages.
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
     );
@@ -280,8 +279,6 @@ class _SettingsListState extends State<_SettingsList> {
     ) => (name, tile(icon, name, () => open(section, name)));
     (String, Widget) row(IconData icon, String name, VoidCallback onTap) =>
         (name, tile(icon, name, onTap));
-    // The sections this list opens: TUN is not among them, and the app's
-    // port and web dashboard are a computer's.
     final offered = {
       SettingsSection.general,
       SettingsSection.connection,
@@ -294,8 +291,6 @@ class _SettingsListState extends State<_SettingsList> {
       SettingsSection.upstreamProxy,
       if (!Platform.isAndroid) SettingsSection.advanced,
     };
-    // The sections' own settings, when something was typed: each one under
-    // the section that holds it, so one tap opens it.
     final hits = _query.isEmpty
         ? const <(SettingsSection, String)>[]
         : [
@@ -307,9 +302,6 @@ class _SettingsListState extends State<_SettingsList> {
           ];
     final groups = [
       ?group(l.sectionGeneral, [
-        // Language and theme first, what someone looks for before anything
-        // else, with which country and account; then how the traffic goes,
-        // what helps when Mozilla is blocked, and the app itself.
         section(
           SettingsSection.general,
           Icons.tune_rounded,
@@ -361,15 +353,12 @@ class _SettingsListState extends State<_SettingsList> {
             l.navAbout,
             () => push(l.navAbout, () => AboutPage(core: core)),
           ),
-          // The app's port and the web dashboard: computers only (a narrow
-          // window shows this layout too); last of all.
           if (!Platform.isAndroid)
             section(
               SettingsSection.advanced,
               Icons.build_outlined,
               l.sectionAdvanced,
             ),
-          // The way back for someone whose changes broke the connection.
           (l.resetSettings, ResetSettingsTile(core: core)),
         ]),
     ];
@@ -378,7 +367,7 @@ class _SettingsListState extends State<_SettingsList> {
       children: [
         PageTitle(l.settingsTitle),
         Padding(
-          padding: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.only(top: 6, bottom: 4),
           child: TextField(
             controller: _search,
             focusNode: _searchFocus,
@@ -386,6 +375,10 @@ class _SettingsListState extends State<_SettingsList> {
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               isDense: true,
+              filled: true,
+              fillColor: dark
+                  ? const Color(0xFF141923)
+                  : Colors.white,
               hintText: l.search,
               prefixIcon: _searchFocus.skipTraversal
                   ? IconButton(
@@ -406,7 +399,18 @@ class _SettingsListState extends State<_SettingsList> {
                         _query = '';
                       }),
                     ),
-              border: const OutlineInputBorder(),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: dark
+                      ? const Color(0xFF232C3D).withValues(alpha: 0.7)
+                      : Colors.black.withValues(alpha: 0.06),
+                ),
+              ),
             ),
           ),
         ),
